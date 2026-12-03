@@ -70,9 +70,6 @@ spec:
           name: health
           protocol: TCP
         env:
-        # Leave headroom for memory outside the Go runtime under the 256Mi limit.
-        - name: GOMEMLIMIT
-          value: 192MiB
         - name: CONTROLLER_NAMESPACE
           valueFrom:
             fieldRef:
@@ -106,10 +103,10 @@ spec:
         resources:
           limits:
             cpu: 500m
-            memory: 256Mi
+            memory: 128Mi
           requests:
             cpu: 10m
-            memory: 128Mi
+            memory: 64Mi
         volumeMounts: []
       volumes: []
       serviceAccountName: manager
