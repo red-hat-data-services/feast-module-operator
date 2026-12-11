@@ -74,7 +74,10 @@ func newDCHTestRequest(t *testing.T, enabled bool) (*Module, *odhtypes.Reconcili
 			CapabilitySpec: componentApi.CapabilitySpec{ManagementState: state},
 		},
 	}
-	cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(owner, &corev1.ConfigMap{
+	cli := fake.NewClientBuilder().WithScheme(scheme).
+		WithIndex(&corev1.ConfigMap{}, "metadata.name", func(obj client.Object) []string {
+			return []string{obj.GetName()}
+		}).WithObjects(owner, &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{Name: PlatformConfigCMName, Namespace: dchTestNamespace},
 		Data:       map[string]string{PlatformVersionKey: dchTestVersion},
 	}).Build()
@@ -96,7 +99,10 @@ func newDCHTestRequest(t *testing.T, enabled bool) (*Module, *odhtypes.Reconcili
 
 func TestDCHDisabledWithoutInstalledAPI(t *testing.T) {
 	m, rr := newDCHTestRequest(t, false)
-	m.reader = fake.NewClientBuilder().WithScheme(rr.Client.Scheme()).WithInterceptorFuncs(interceptor.Funcs{
+	m.reader = fake.NewClientBuilder().WithScheme(rr.Client.Scheme()).
+		WithIndex(&corev1.ConfigMap{}, "metadata.name", func(obj client.Object) []string {
+			return []string{obj.GetName()}
+		}).WithInterceptorFuncs(interceptor.Funcs{
 		Get: func(ctx context.Context, cli client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
 			if _, ok := obj.(*unstructured.Unstructured); ok {
 				return &meta.NoKindMatchError{GroupKind: schema.GroupKind{Group: dchServiceGVK.Group, Kind: dchServiceGVK.Kind}}
@@ -273,9 +279,10 @@ func TestDCHBundleRendering(t *testing.T) {
 		var deployment appsv1.Deployment
 		require.NoError(t, runtime.DefaultUnstructuredConverter.FromUnstructured(obj.Object, &deployment))
 		container := deployment.Spec.Template.Spec.Containers[0]
-		require.Equal(t, "128Mi", container.Resources.Requests.Memory().String())
-		require.Equal(t, "256Mi", container.Resources.Limits.Memory().String())
-		require.Contains(t, container.Env, corev1.EnvVar{Name: "GOMEMLIMIT", Value: "192MiB"})
+		require.Contains(t, container.Env, corev1.EnvVar{Name: "CONTROLLER_SERVICE_ACCOUNT", Value: deployment.Spec.Template.Spec.ServiceAccountName})
+		require.Equal(t, "256Mi", container.Resources.Requests.Memory().String())
+		require.Equal(t, "1Gi", container.Resources.Limits.Memory().String())
+		require.Contains(t, container.Env, corev1.EnvVar{Name: "GOMEMLIMIT", Value: "768MiB"})
 		require.Equal(t, "mirror.example/"+dchImageNames[0]+"@sha256:0123456789abcdef", container.Image)
 		for _, name := range dchImageNames[1:] {
 			found := false

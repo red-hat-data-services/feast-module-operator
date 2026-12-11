@@ -17,6 +17,7 @@ RUN go mod download
 
 # Copy only the source and build inputs needed for the binary and manifests.
 COPY Makefile Makefile
+COPY hack/lint-manifests.mk hack/lint-manifests.mk
 COPY api/ api/
 COPY cmd/ cmd/
 COPY internal/ internal/
@@ -34,6 +35,10 @@ RUN chmod -R a+rX config/manifests/
 # Use UBI 10 micro as minimal runtime image
 FROM registry.access.redhat.com/ubi10/ubi-micro:latest
 WORKDIR /
+
+# Leave headroom below the module manager's 512Mi container limit for non-Go memory.
+ENV GOMEMLIMIT=384MiB
+
 COPY --from=builder /workspace/bin/manager .
 COPY --from=builder /workspace/config/manifests/ /manifests/
 USER 65532:65532
